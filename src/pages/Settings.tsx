@@ -5,22 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { useTheme } from "next-themes";
 import { Moon, Sun, User, Globe, Bell } from "lucide-react";
-
-const currencies = [
-  { value: "USD", label: "USD ($)" },
-  { value: "EUR", label: "EUR (€)" },
-  { value: "GBP", label: "GBP (£)" },
-  { value: "PKR", label: "PKR (Rs)" },
-  { value: "CAD", label: "CAD (C$)" },
-  { value: "AUD", label: "AUD (A$)" },
-];
+import { useCurrency, currencies } from "@/contexts/CurrencyContext";
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
-  const [currency, setCurrency] = useState("USD");
+  const { currency, setCurrency } = useCurrency();
   const [notifications, setNotifications] = useState(true);
 
   return (
@@ -30,7 +21,6 @@ export default function SettingsPage() {
         <p className="text-muted-foreground">Manage your profile and preferences</p>
       </div>
 
-      {/* Profile */}
       <Card className="glass glass-dark">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -63,7 +53,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Appearance */}
       <Card className="glass glass-dark">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -82,7 +71,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Currency */}
       <Card className="glass glass-dark">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -93,19 +81,18 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium text-foreground">Display Currency</p>
-              <p className="text-sm text-muted-foreground">Choose your preferred currency</p>
+              <p className="text-sm text-muted-foreground">All balances will be converted to this currency</p>
             </div>
             <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {currencies.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                {currencies.map(c => <SelectItem key={c.code} value={c.code}>{c.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
         </CardContent>
       </Card>
 
-      {/* Notifications */}
       <Card className="glass glass-dark">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">

@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { AppLayout } from "@/components/AppLayout";
 import Dashboard from "./pages/Dashboard";
 import Wallets from "./pages/Wallets";
@@ -20,6 +21,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <ThemeProvider>
+    <CurrencyProvider>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
@@ -42,6 +44,7 @@ const App = () => (
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>
+    </CurrencyProvider>
   </ThemeProvider>
 );
 
