@@ -16,16 +16,6 @@ const currencies = [
   { value: "PKR", label: "PKR (Rs)" },
   { value: "CAD", label: "CAD (C$)" },
   { value: "AUD", label: "AUD (A$)" },
-  { value: "IDR", label: "IDR (Rp)" },
-  { value: "JPY", label: "JPY (¥)" },
-  { value: "KRW", label: "KRW (₩)" },
-  { value: "CNY", label: "CNY (¥)" },
-  { value: "TWD", label: "TWD (NT$)" },
-  { value: "THB", label: "THB (฿)" },
-  { value: "MYR", label: "MYR (RM)" },
-  { value: "SGD", label: "SGD (S$)" },
-  { value: "PHP", label: "PHP (₱)" },
-  { value: "VND", label: "VND (₫)" },
 ];
 
 export default function SettingsPage() {
