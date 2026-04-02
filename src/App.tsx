@@ -44,6 +44,7 @@ const App = () => (
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>
+    </CurrencyProvider>
   </ThemeProvider>
 );
 
