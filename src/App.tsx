@@ -21,6 +21,7 @@ const queryClient = new QueryClient();
 
 const App = () => (
   <ThemeProvider>
+    <CurrencyProvider>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
