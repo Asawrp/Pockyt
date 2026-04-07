@@ -77,12 +77,12 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-sm">M</span>
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/30 shrink-0">
+            <PiggyBank className="text-white h-5 w-5" />
           </div>
           {!collapsed && (
-            <span className="font-bold text-lg text-foreground">Moneta</span>
+            <span className="font-bold text-lg text-foreground">Pockyt</span>
           )}
         </div>
       </SidebarHeader>

@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowUpRight, ArrowDownRight, Wallet, TrendingUp } from "lucide-react";
 import {
@@ -6,40 +7,120 @@ import {
 } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { useAppData } from "@/contexts/AppDataContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
 
-const cashFlowData = [
-  { month: "Jan", income: 2400, expenses: 1800 },
-  { month: "Feb", income: 2200, expenses: 1900 },
-  { month: "Mar", income: 2600, expenses: 2100 },
-  { month: "Apr", income: 2400, expenses: 1700 },
-  { month: "May", income: 2800, expenses: 2200 },
-  { month: "Jun", income: 3000, expenses: 2400 },
+const CHART_COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
 ];
 
-const categoryData = [
-  { name: "Food", value: 450, color: "hsl(var(--chart-1))" },
-  { name: "Transport", value: 280, color: "hsl(var(--chart-2))" },
-  { name: "Entertainment", value: 200, color: "hsl(var(--chart-3))" },
-  { name: "Bills", value: 350, color: "hsl(var(--chart-4))" },
-  { name: "Shopping", value: 180, color: "hsl(var(--chart-5))" },
-];
+function pctChange(current: number, previous: number): { label: string; up: boolean } {
+  if (previous === 0) return { label: current === 0 ? "—" : "+100%", up: true };
+  const pct = ((current - previous) / previous) * 100;
+  return { label: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`, up: pct >= 0 };
+}
 
-const recentTransactions = [
-  { id: 1, description: "Grocery Store", category: "Food", amount: -45.50, date: "Apr 1", wallet: "Cash" },
-  { id: 2, description: "Part-time Salary", category: "Income", amount: 800, date: "Mar 31", wallet: "Bank" },
-  { id: 3, description: "Netflix", category: "Entertainment", amount: -15.99, date: "Mar 30", wallet: "Bank" },
-  { id: 4, description: "Bus Pass", category: "Transport", amount: -50, date: "Mar 29", wallet: "Cash" },
-  { id: 5, description: "Freelance Work", category: "Income", amount: 250, date: "Mar 28", wallet: "PayPal" },
-];
-
-const summaryCards = [
-  { title: "Total Balance", value: "$4,250.00", change: "+12.5%", up: true, icon: Wallet },
-  { title: "Monthly Income", value: "$3,000.00", change: "+8.3%", up: true, icon: ArrowUpRight },
-  { title: "Monthly Expenses", value: "$2,400.00", change: "-2.5%", up: false, icon: ArrowDownRight },
-  { title: "Savings Rate", value: "20%", change: "+5%", up: true, icon: TrendingUp },
-];
+function getLast6Months() {
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleString("default", { month: "short" }),
+    });
+  }
+  return months;
+}
 
 export default function Dashboard() {
+  const navigate = useNavigate();
+  const { format } = useCurrency();
+  const {
+    totalBalance,
+    currentMonthIncome,
+    currentMonthExpenses,
+    lastMonthIncome,
+    lastMonthExpenses,
+    savingsRate,
+    allTransactions,
+  } = useAppData();
+
+  // Cash flow — last 6 months from real transactions
+  const cashFlowData = getLast6Months().map(({ key, label }) => ({
+    fullKey: key,
+    month: label,
+    Income:   allTransactions.filter((t) => t.type === "income"  && t.date.startsWith(key)).reduce((s, t) => s + t.amount, 0),
+    Expenses: allTransactions.filter((t) => t.type === "expense" && t.date.startsWith(key)).reduce((s, t) => s + t.amount, 0),
+  }));
+
+  // Spending by category from real expense transactions
+  const catMap: Record<string, number> = {};
+  allTransactions.filter((t) => t.type === "expense").forEach((t) => {
+    catMap[t.category] = (catMap[t.category] || 0) + t.amount;
+  });
+  const categoryData = Object.entries(catMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([name, value], i) => ({ name, value, color: CHART_COLORS[i % CHART_COLORS.length] }));
+
+  // Recent transactions — last 5
+  const recentTransactions = allTransactions
+    .filter((t) => !(t.type === "transfer" && t.transferDirection === "in"))
+    .slice(0, 5);
+
+  // % changes
+  const incomeChange   = pctChange(currentMonthIncome,   lastMonthIncome);
+  const expensesChange = pctChange(currentMonthExpenses, lastMonthExpenses);
+  const lastSavingsRate =
+    lastMonthIncome > 0
+      ? Math.max(0, Math.round(((lastMonthIncome - lastMonthExpenses) / lastMonthIncome) * 100))
+      : 0;
+  const savingsRateChange = pctChange(savingsRate, lastSavingsRate);
+
+  const summaryCards = [
+    {
+      title: "Total Balance",
+      value: format(totalBalance),
+      change: "All wallets combined",
+      up: true,
+      icon: Wallet,
+      route: "/wallets",
+      accent: "text-primary",
+    },
+    {
+      title: "Monthly Income",
+      value: format(currentMonthIncome),
+      change: `${incomeChange.label} vs last month`,
+      up: incomeChange.up,
+      icon: ArrowUpRight,
+      route: "/transactions",
+      accent: "text-emerald-500",
+    },
+    {
+      title: "Monthly Expenses",
+      value: format(currentMonthExpenses),
+      change: `${expensesChange.label} vs last month`,
+      up: !expensesChange.up,   // for expenses, "down" is good
+      icon: ArrowDownRight,
+      route: "/transactions",
+      accent: "text-rose-500",
+    },
+    {
+      title: "Savings Rate",
+      value: `${savingsRate}%`,
+      change: `${savingsRateChange.label} vs last month`,
+      up: savingsRateChange.up,
+      icon: TrendingUp,
+      route: null,
+      accent: "text-violet-500",
+    },
+  ];
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
@@ -50,21 +131,37 @@ export default function Dashboard() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {summaryCards.map((card) => (
-          <Card key={card.title} className="glass glass-dark">
+          <Card
+            key={card.title}
+            className={`glass glass-dark transition-all ${
+              card.route
+                ? "cursor-pointer hover:shadow-lg hover:border-primary/30 hover:-translate-y-0.5"
+                : ""
+            }`}
+            onClick={() => card.route && navigate(card.route)}
+          >
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm text-muted-foreground">{card.title}</span>
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <card.icon className="h-4 w-4 text-primary" />
+                <div className={`h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center`}>
+                  <card.icon className={`h-4 w-4 ${card.accent}`} />
                 </div>
               </div>
               <div className="text-2xl font-bold text-foreground">{card.value}</div>
               <div className="flex items-center gap-1 mt-1">
-                <Badge variant={card.up ? "default" : "destructive"} className="text-xs px-1.5 py-0">
-                  {card.change}
+                <Badge
+                  variant={card.up ? "default" : "destructive"}
+                  className="text-xs px-1.5 py-0"
+                >
+                  {card.change.split(" ")[0]}
                 </Badge>
-                <span className="text-xs text-muted-foreground">vs last month</span>
+                <span className="text-xs text-muted-foreground">
+                  {card.change.split(" ").slice(1).join(" ")}
+                </span>
               </div>
+              {card.route && (
+                <p className="text-xs text-primary/60 mt-2">Click to view →</p>
+              )}
             </CardContent>
           </Card>
         ))}
@@ -74,27 +171,41 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 glass glass-dark">
           <CardHeader>
-            <CardTitle className="text-lg">Cash Flow</CardTitle>
+            <CardTitle className="text-lg flex justify-between items-center">
+              <span>Cash Flow</span>
+              <span className="text-xs font-normal text-muted-foreground">Click a month to view details</span>
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={cashFlowData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px",
-                    color: "hsl(var(--foreground))",
+            {cashFlowData.every((d) => d.Income === 0 && d.Expenses === 0) ? (
+              <div className="h-[280px] flex items-center justify-center text-muted-foreground text-sm">
+                No transactions yet. Add income & expenses to see your cash flow.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart 
+                  data={cashFlowData} 
+                  onClick={(data) => {
+                    if (data?.activePayload?.length) {
+                      navigate('/transactions?month=' + data.activePayload[0].payload.fullKey);
+                    }
                   }}
-                />
-                <Legend />
-                <Bar dataKey="income" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} name="Income" />
-                <Bar dataKey="expenses" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} name="Expenses" />
-              </BarChart>
-            </ResponsiveContainer>
+                  style={{ cursor: "pointer" }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickFormatter={(v) => `$${v}`} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", color: "hsl(var(--foreground))" }}
+                    formatter={(v: number) => [`$${v.toFixed(2)}`, undefined]}
+                    cursor={{ fill: "var(--primary)", opacity: 0.1 }}
+                  />
+                  <Legend />
+                  <Bar dataKey="Income"   fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Expenses" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
@@ -103,32 +214,36 @@ export default function Dashboard() {
             <CardTitle className="text-lg">Spending by Category</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={categoryData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" paddingAngle={4}>
-                  {categoryData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
+            {categoryData.length === 0 ? (
+              <div className="h-[200px] flex items-center justify-center text-muted-foreground text-sm text-center">
+                No expense transactions yet.
+              </div>
+            ) : (
+              <>
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie data={categoryData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" paddingAngle={4}>
+                      {categoryData.map((entry, i) => (
+                        <Cell key={i} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", color: "hsl(var(--foreground))" }}
+                      formatter={(v: number) => [`$${v.toFixed(2)}`, undefined]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  {categoryData.map((c) => (
+                    <div key={c.name} className="flex items-center gap-2 text-xs">
+                      <div className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                      <span className="text-muted-foreground truncate">{c.name}</span>
+                      <span className="ml-auto font-medium text-foreground">{format(c.value)}</span>
+                    </div>
                   ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "8px",
-                    color: "hsl(var(--foreground))",
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="grid grid-cols-2 gap-2 mt-2">
-              {categoryData.map((c) => (
-                <div key={c.name} className="flex items-center gap-2 text-xs">
-                  <div className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
-                  <span className="text-muted-foreground">{c.name}</span>
-                  <span className="ml-auto font-medium text-foreground">${c.value}</span>
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -136,35 +251,52 @@ export default function Dashboard() {
       {/* Recent Transactions */}
       <Card className="glass glass-dark">
         <CardHeader>
-          <CardTitle className="text-lg">Recent Transactions</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg">Recent Transactions</CardTitle>
+            <button
+              onClick={() => navigate("/transactions")}
+              className="text-xs text-primary hover:underline"
+            >
+              View all →
+            </button>
+          </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Wallet</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentTransactions.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.description}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className="text-xs">{t.category}</Badge>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{t.wallet}</TableCell>
-                  <TableCell className="text-muted-foreground">{t.date}</TableCell>
-                  <TableCell className={`text-right font-medium ${t.amount > 0 ? "text-success" : "text-destructive"}`}>
-                    {t.amount > 0 ? "+" : ""}${Math.abs(t.amount).toFixed(2)}
-                  </TableCell>
+          {recentTransactions.length === 0 ? (
+            <p className="text-muted-foreground text-sm text-center py-8">
+              No transactions yet. Add some from the Wallets tab.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Wallet</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {recentTransactions.map((t) => {
+                  const isPos = t.type === "income" || (t.type === "transfer" && t.transferDirection === "in");
+                  return (
+                    <TableRow key={`${t.walletId}-${t.id}`}>
+                      <TableCell className="font-medium">{t.description}</TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-xs">{t.category}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{t.walletName}</TableCell>
+                      <TableCell className="text-muted-foreground">{t.date}</TableCell>
+                      <TableCell className={`text-right font-medium ${isPos ? "text-emerald-500" : "text-rose-500"}`}>
+                        {isPos ? "+" : "-"}{format(t.amount)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
